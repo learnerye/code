@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#000000" />
+    <title>Voice Waveform Embed</title>
+    <style>
+      html,
+      body {
+        width: 100%;
+        height: 100%;
+        margin: 0;
+        overflow: hidden;
+        background: #000;
+      }
+
+      voice-waveform {
+        width: 100vw;
+        height: 100vh;
+      }
+    </style>
+  </head>
+  <body>
+    <voice-waveform
+      id="waveform"
+      min-bar-height="12"
+      max-bar-height="58"
+      bar-width="7"
+      bar-gap="6"
+      sample-interval="90"
+      color="#ffffff"
+      background="#000000"
+    ></voice-waveform>
+
+    <script src="./voice-waveform.js"></script>
+    <script>
+      const waveform = document.querySelector("#waveform");
+
+      function postToNative(type, payload = {}) {
+        const message = JSON.stringify({ type, payload });
+
+        if (window.AndroidVoiceWaveform?.postMessage) {
+          window.AndroidVoiceWaveform.postMessage(message);
+        }
+
+        if (window.webkit?.messageHandlers?.voiceWaveform) {
+          window.webkit.messageHandlers.voiceWaveform.postMessage({ type, payload });
+        }
+
+        if (window.ReactNativeWebView?.postMessage) {
+          window.ReactNativeWebView.postMessage(message);
+        }
+      }
+
+      window.VoiceWaveformBridge = {
+        start() {
+          waveform.start();
+        },
+        stop() {
+          waveform.stop();
+        },
+        reset() {
+          waveform.reset();
+        },
+        configure(options) {
+          waveform.configure(options || {});
+        },
+        appendVolume(volume) {
+          waveform.appendVolume(Number(volume));
+        },
+        appendPcmData(samples) {
+          waveform.appendPcmData(samples || []);
+        },
+        handleMessage(message) {
+          handleNativeMessage(message);
+        },
+      };
+
+      function handleNativeMessage(message) {
+        const data = typeof message === "string" ? JSON.parse(message) : message;
+        if (!data || !data.type) return;
+
+        switch (data.type) {
+          case "start":
+            window.VoiceWaveformBridge.start();
+            break;
+          case "stop":
+            window.VoiceWaveformBridge.stop();
+            break;
+          case "reset":
+            window.VoiceWaveformBridge.reset();
+            break;
+          case "configure":
+            window.VoiceWaveformBridge.configure(data.payload);
+            break;
+          case "appendVolume":
+            window.VoiceWaveformBridge.appendVolume(data.payload);
+            break;
+          case "appendPcmData":
+            window.VoiceWaveformBridge.appendPcmData(data.payload);
+            break;
+        }
+      }
+
+      window.addEventListener("message", (event) => {
+        handleNativeMessage(event.data);
+      });
+
+      document.addEventListener("message", (event) => {
+        handleNativeMessage(event.data);
+      });
+
+      window.addEventListener("DOMContentLoaded", () => {
+        postToNative("ready");
+      });
+    </script>
+  </body>
+</html>
